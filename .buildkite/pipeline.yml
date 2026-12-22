@@ -85,3 +85,26 @@ steps:
       paths: ["/var/cache/myapp-go"]
       name: "myapp-go-openapi"
       size: "20g"
+
+  # --- Rank 7: dependency vulnerability scan ---
+  - label: ":closed_lock_with_key: Govulncheck"
+    key: "govulncheck"
+    command: ".buildkite/run-go.sh 'go tool govulncheck ./...'"
+    agents:
+      queue: "linux-medium"
+    timeout_in_minutes: 20
+    cache:
+      paths: ["/var/cache/myapp-go"]
+      name: "myapp-go-govulncheck"
+      size: "20g"
+
+  # --- Rank 7: build the production container image (the release image build,
+  # without the push to GHCR). Uses the project's prod.Dockerfile; BuildKit
+  # handles its --platform/--mount=type=cache directives. --load places the
+  # built image in the agent's Docker image store. ---
+  - label: ":docker: Build prod image"
+    key: "prod-image"
+    command: "docker buildx build --load --file prod.Dockerfile --tag myapp:ci ."
+    agents:
+      queue: "linux-medium"
+    timeout_in_minutes: 25
