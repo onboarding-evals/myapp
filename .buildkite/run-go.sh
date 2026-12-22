@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
-# Runs a Go command inside the project's pinned Go toolchain (golang:1.27),
-# so the check does not depend on whatever Go version the agent happens to have.
-# Module downloads are cached via Buildkite Cache (cluster default cache registry).
+# Runs a Go command inside the project's pinned Go toolchain (golang:1.27), so
+# each check uses the project's Go version regardless of what the agent ships.
+#
+# HOME/GOPATH/GOMODCACHE/GOCACHE are redirected into ./.cache inside the checkout
+# so they are writable for a non-root uid and so they land on the step's cache
+# volume (see the `cache:` key in pipeline.yml), which persists downloads/builds
+# across builds. A cold cache just means Go re-downloads/rebuilds, so misses are
+# harmless.
 set -euo pipefail
 
 CMD="$*"
 
-# Restore the Go module download cache (a miss exits 0 — cold cache is fine).
-buildkite-agent cache restore --name gomod
-
-# Run as the same uid/gid as the agent so files written into the checkout stay
-# owned by the agent (keeps cache save / checkout cleanup happy). HOME, GOPATH,
-# GOMODCACHE and GOCACHE are redirected into the checkout so they are writable
-# for a non-root uid and so GOMODCACHE lines up with the cached path.
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD":/src -w /src \
@@ -23,6 +21,3 @@ docker run --rm \
   -e GOFLAGS=-buildvcs=false \
   golang:1.27 \
   bash -euo pipefail -c "mkdir -p /src/.cache/home /src/.cache/gomod /src/.cache/gobuild; git config --global --add safe.directory /src; ${CMD}"
-
-# Persist the module download cache for later builds.
-buildkite-agent cache save --name gomod --force

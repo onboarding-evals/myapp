@@ -1,7 +1,9 @@
 # CI for myapp (Go 1.27). Mirrors the checks in .github/workflows/build.yml.
 # Each check runs in its own step, in the project's pinned Go toolchain, on one
 # OS (linux) and one Go version (1.27), with a timeout. Queue sizes are the
-# smallest that comfortably fit each step.
+# smallest that comfortably fit each step. Each step has its own cache volume
+# (hosted-agent cache) persisting ./.cache (Go module + build cache) across
+# builds; a per-step volume avoids parallel steps corrupting a shared Go cache.
 steps:
   # --- Rank 1: tests (need nothing but the code) ---
   - label: ":golang: Test"
@@ -10,6 +12,10 @@ steps:
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-test"
+      size: "20g"
 
   # --- Rank 2: compile / build the project (matches the Dockerfile `go build`) ---
   - label: ":golang: Build"
@@ -18,6 +24,10 @@ steps:
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-build"
+      size: "20g"
 
   # --- Rank 2/3: go vet (compile-backed static analysis) ---
   - label: ":golang: Vet"
@@ -26,6 +36,10 @@ steps:
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-vet"
+      size: "20g"
 
   # --- Rank 3: formatting ---
   - label: ":broom: Gofumpt"
@@ -34,6 +48,10 @@ steps:
     agents:
       queue: "linux-small"
     timeout_in_minutes: 10
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-gofumpt"
+      size: "20g"
 
   # --- Rank 3: lint / static analysis ---
   - label: ":mag: Staticcheck"
@@ -42,6 +60,10 @@ steps:
     agents:
       queue: "linux-medium"
     timeout_in_minutes: 20
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-staticcheck"
+      size: "20g"
 
   # --- Rank 3: generated OpenAPI spec is up to date ---
   - label: ":memo: OpenAPI spec up-to-date"
@@ -50,3 +72,7 @@ steps:
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
+    cache:
+      paths: [".cache"]
+      name: "myapp-go-openapi"
+      size: "20g"
