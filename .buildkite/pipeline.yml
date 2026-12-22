@@ -1,9 +1,10 @@
 # CI for myapp (Go 1.27). Mirrors the checks in .github/workflows/build.yml.
 # Each check runs in its own step, in the project's pinned Go toolchain, on one
 # OS (linux) and one Go version (1.27), with a timeout. Queue sizes are the
-# smallest that comfortably fit each step. Each step has its own cache volume
-# (hosted-agent cache) persisting ./.cache (Go module + build cache) across
-# builds; a per-step volume avoids parallel steps corrupting a shared Go cache.
+# smallest that comfortably fit each step. Each step has its own hosted-agent
+# cache volume (mounted at /var/cache/myapp-go, outside the checkout) persisting
+# the Go module + build cache across builds; a per-step volume avoids parallel
+# steps corrupting a shared Go cache.
 steps:
   # --- Rank 1: tests (need nothing but the code) ---
   - label: ":golang: Test"
@@ -68,11 +69,15 @@ steps:
   # --- Rank 3: generated OpenAPI spec is up to date ---
   - label: ":memo: OpenAPI spec up-to-date"
     key: "openapi"
-    # go mod download first: in the project's GitHub CI, earlier steps in the
-    # same job have already populated the module cache before swag runs; here
-    # each check is an isolated job, so swag --parseDependency needs the deps
-    # fetched first to resolve dependency packages.
-    command: ".buildkite/run-go.sh 'go mod download && go tool swag init -g cmd/app/main.go -o . -ot yaml --v3.1 --parseDependency && mv swagger.yaml openapi.yaml && git diff --exit-code openapi.yaml'"
+    # Regenerate inside the container (go mod download first: in the project's
+    # GitHub CI earlier steps in the same job already populate the module cache
+    # before swag runs; here each check is an isolated job, so swag
+    # --parseDependency needs the deps fetched first). Then run git diff on the
+    # agent, not in the container: the checkout uses git alternates pointing at
+    # the agent's /gitmirror, which is not mounted inside the container.
+    command:
+      - ".buildkite/run-go.sh 'go mod download && go tool swag init -g cmd/app/main.go -o . -ot yaml --v3.1 --parseDependency && mv swagger.yaml openapi.yaml'"
+      - "git diff --exit-code openapi.yaml"
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
