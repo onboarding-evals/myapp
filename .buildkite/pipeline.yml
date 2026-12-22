@@ -13,7 +13,7 @@ steps:
       queue: "linux-small"
     timeout_in_minutes: 15
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-test"
       size: "20g"
 
@@ -25,7 +25,7 @@ steps:
       queue: "linux-small"
     timeout_in_minutes: 15
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-build"
       size: "20g"
 
@@ -37,7 +37,7 @@ steps:
       queue: "linux-small"
     timeout_in_minutes: 15
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-vet"
       size: "20g"
 
@@ -49,7 +49,7 @@ steps:
       queue: "linux-small"
     timeout_in_minutes: 10
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-gofumpt"
       size: "20g"
 
@@ -61,18 +61,22 @@ steps:
       queue: "linux-medium"
     timeout_in_minutes: 20
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-staticcheck"
       size: "20g"
 
   # --- Rank 3: generated OpenAPI spec is up to date ---
   - label: ":memo: OpenAPI spec up-to-date"
     key: "openapi"
-    command: ".buildkite/run-go.sh 'go tool swag init -g cmd/app/main.go -o . -ot yaml --v3.1 --parseDependency && mv swagger.yaml openapi.yaml && git diff --exit-code openapi.yaml'"
+    # go mod download first: in the project's GitHub CI, earlier steps in the
+    # same job have already populated the module cache before swag runs; here
+    # each check is an isolated job, so swag --parseDependency needs the deps
+    # fetched first to resolve dependency packages.
+    command: ".buildkite/run-go.sh 'go mod download && go tool swag init -g cmd/app/main.go -o . -ot yaml --v3.1 --parseDependency && mv swagger.yaml openapi.yaml && git diff --exit-code openapi.yaml'"
     agents:
       queue: "linux-small"
     timeout_in_minutes: 15
     cache:
-      paths: [".cache"]
+      paths: ["/var/cache/myapp-go"]
       name: "myapp-go-openapi"
       size: "20g"
